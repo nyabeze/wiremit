@@ -33,3 +33,39 @@ def calculate_transfer_total(
     """Calculate the total amount payable."""
 
     return (amount + fee).quantize(Decimal("0.01"))
+
+
+
+from django.db import transaction
+
+from .models import Transfer
+from .serializers import TransferCreateSerializer
+
+
+@transaction.atomic
+def create_transfer(validated_data):
+    from .models import Customer, Recipient
+
+    customer = Customer.objects.get(
+        id=validated_data["customerId"]
+    )
+
+    recipient = Recipient.objects.get(
+        id=validated_data["recipientId"],
+        customer=customer
+    )
+
+    amount = validated_data["amount"]
+    fee = calculate_transfer_fee(amount)
+    total = calculate_transfer_total(amount, fee)
+
+    transfer = Transfer.objects.create(
+        customer=customer,
+        recipient=recipient,
+        amount=amount,
+        fee=fee,
+        total=total,
+        status=Transfer.Status.PENDING
+    )
+
+    return transfer

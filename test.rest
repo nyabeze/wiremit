@@ -1,0 +1,274 @@
+
+@baseUrl = http://127.0.0.1:8000/api
+
+### ==================================================
+### WIREMIT TRANSFER SERVICE - REST CLIENT TESTS
+### ==================================================
+
+
+### 1. HEALTH CHECK
+### Expected: 200 OK
+### Response: {"status": "ok"}
+
+GET {{baseUrl}}/health
+
+
+### ==================================================
+### 2. CREATE TRANSFER - VALID REQUEST
+### Expected: 201 Created
+### Expected fee: 3.00
+### Expected total: 103.00
+
+# @name createValidTransfer
+POST {{baseUrl}}/transfers
+Content-Type: application/json
+
+{
+    "customerId": 1,
+    "recipientId": 1,
+    "amount": "100.00"
+}
+
+
+### ==================================================
+### 3. CREATE TRANSFER - MINIMUM AMOUNT
+### Expected: 201 Created
+### Expected fee: 2.00
+### Expected total: 12.00
+
+POST {{baseUrl}}/transfers
+Content-Type: application/json
+
+{
+    "customerId": 1,
+    "recipientId": 1,
+    "amount": "10.00"
+}
+
+
+### ==================================================
+### 4. CREATE TRANSFER - MAXIMUM AMOUNT
+### Expected: 201 Created
+### Expected fee: 30.00
+### Expected total: 1030.00
+
+POST {{baseUrl}}/transfers
+Content-Type: application/json
+
+{
+    "customerId": 1,
+    "recipientId": 1,
+    "amount": "1000.00"
+}
+
+
+### ==================================================
+### 5. CREATE TRANSFER - AMOUNT BELOW MINIMUM
+### Expected: 400 Bad Request
+
+POST {{baseUrl}}/transfers
+Content-Type: application/json
+
+{
+    "customerId": 1,
+    "recipientId": 1,
+    "amount": "5.00"
+}
+
+
+### ==================================================
+### 6. CREATE TRANSFER - AMOUNT ABOVE MAXIMUM
+### Expected: 400 Bad Request
+
+POST {{baseUrl}}/transfers
+Content-Type: application/json
+
+{
+    "customerId": 1,
+    "recipientId": 1,
+    "amount": "1500.00"
+}
+
+
+### ==================================================
+### 7. CREATE TRANSFER - CUSTOMER DOES NOT EXIST
+### Expected: 400 Bad Request
+
+POST {{baseUrl}}/transfers
+Content-Type: application/json
+
+{
+    "customerId": 99999,
+    "recipientId": 1,
+    "amount": "100.00"
+}
+
+
+### ==================================================
+### 8. CREATE TRANSFER - RECIPIENT DOES NOT EXIST
+### Expected: 400 Bad Request
+
+POST {{baseUrl}}/transfers
+Content-Type: application/json
+
+{
+    "customerId": 1,
+    "recipientId": 99999,
+    "amount": "100.00"
+}
+
+
+### ==================================================
+### 9. CREATE TRANSFER - RECIPIENT BELONGS TO ANOTHER CUSTOMER
+### Expected: 400 Bad Request
+
+POST {{baseUrl}}/transfers
+Content-Type: application/json
+
+{
+    "customerId": 1,
+    "recipientId": 4,
+    "amount": "100.00"
+}
+
+
+### ==================================================
+### 10. CREATE TRANSFER - MISSING AMOUNT
+### Expected: 400 Bad Request
+
+POST {{baseUrl}}/transfers
+Content-Type: application/json
+
+{
+    "customerId": 1,
+    "recipientId": 1
+}
+
+
+### ==================================================
+### 11. CREATE TRANSFER - NEGATIVE AMOUNT
+### Expected: 400 Bad Request
+
+POST {{baseUrl}}/transfers
+Content-Type: application/json
+
+{
+    "customerId": 1,
+    "recipientId": 1,
+    "amount": "-50.00"
+}
+
+
+### ==================================================
+### 12. CREATE TRANSFER - INVALID AMOUNT FORMAT
+### Expected: 400 Bad Request
+
+POST {{baseUrl}}/transfers
+Content-Type: application/json
+
+{
+    "customerId": 1,
+    "recipientId": 1,
+    "amount": "invalid"
+}
+
+
+### ==================================================
+### 13. CREATE TRANSFER - MISSING CUSTOMER ID
+### Expected: 400 Bad Request
+
+POST {{baseUrl}}/transfers
+Content-Type: application/json
+
+{
+    "recipientId": 1,
+    "amount": "100.00"
+}
+
+
+### ==================================================
+### 14. RETRIEVE EXISTING TRANSFER
+### Replace 1 with an existing transfer ID.
+### Expected: 200 OK
+
+GET {{baseUrl}}/transfers/1
+
+
+### ==================================================
+### 15. RETRIEVE NON-EXISTENT TRANSFER
+### Expected: 404 Not Found
+
+GET {{baseUrl}}/transfers/99999
+
+
+### ==================================================
+### 16. CANCEL PENDING TRANSFER
+### Use an existing PENDING transfer ID.
+### Expected: 200 OK
+### New status: CANCELLED
+
+PATCH {{baseUrl}}/transfers/1/cancel
+
+
+### ==================================================
+### 17. CANCEL ALREADY CANCELLED TRANSFER
+### Expected: 409 Conflict
+
+PATCH {{baseUrl}}/transfers/1/cancel
+
+
+### ==================================================
+### 18. CANCEL NON-EXISTENT TRANSFER
+### Expected: 404 Not Found
+
+PATCH {{baseUrl}}/transfers/99999/cancel
+
+
+### ==================================================
+### 19. GET CUSTOMER TRANSFER HISTORY
+### Expected: 200 OK
+### Newest transfers first
+
+GET {{baseUrl}}/customers/1/transfers
+
+
+### ==================================================
+### 20. GET CUSTOMER TRANSFERS - PENDING ONLY
+### Expected: 200 OK
+
+GET {{baseUrl}}/customers/1/transfers?status=PENDING
+
+
+### ==================================================
+### 21. GET CUSTOMER TRANSFERS - PAID ONLY
+### Expected: 200 OK
+
+GET {{baseUrl}}/customers/1/transfers?status=PAID
+
+
+### ==================================================
+### 22. GET CUSTOMER TRANSFERS - FAILED ONLY
+### Expected: 200 OK
+
+GET {{baseUrl}}/customers/1/transfers?status=FAILED
+
+
+### ==================================================
+### 23. GET CUSTOMER TRANSFERS - CANCELLED ONLY
+### Expected: 200 OK
+
+GET {{baseUrl}}/customers/1/transfers?status=CANCELLED
+
+
+### ==================================================
+### 24. GET CUSTOMER TRANSFERS - INVALID STATUS
+### Expected: 400 Bad Request
+
+GET {{baseUrl}}/customers/1/transfers?status=UNKNOWN
+
+
+### ==================================================
+### 25. GET TRANSFERS FOR NON-EXISTENT CUSTOMER
+### Expected: 404 Not Found
+
+GET {{baseUrl}}/customers/99999/transfers
