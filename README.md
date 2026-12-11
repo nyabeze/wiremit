@@ -2,9 +2,17 @@
 
 A RESTful transfer service built with Django REST Framework and PostgreSQL. The application allows customers to create and manage transfers to their saved recipients, with automatic fee calculation and transfer status management.
 
+This repository is a monorepo with two applications that run independently:
+
+- `backend/` - the Django REST API and PostgreSQL database.
+- `mobile/` - the Flutter Android application.
+
+The Flutter app communicates with the Django backend only through its REST API endpoints (see section 6).
+
 ## 1. Technology Stack
 
 - **Backend:** Python, Django, Django REST Framework
+- **Mobile:** Flutter (Android)
 - **Database:** PostgreSQL
 - **API Testing:** REST Client, Pytest
 - **Containerisation:** Docker and Docker Compose
@@ -46,35 +54,32 @@ Money calculations use Python's `Decimal` type to maintain decimal precision.
 
 ```text
 wiremit/
-├── config/
-│   ├── settings.py
-│   ├── urls.py
-│   ├── asgi.py
-│   └── wsgi.py
+├── backend/
+│   ├── config/            # Django settings and root URLs
+│   ├── transfers/         # Models, serializers, services, views, tests
+│   │   ├── migrations/
+│   │   └── tests/
+│   ├── database/
+│   │   ├── schema.sql
+│   │   ├── sample_data.sql
+│   │   └── queries.sql
+│   ├── manage.py
+│   ├── requirements.txt
+│   ├── pytest.ini
+│   ├── test.rest          # Manual API requests (VS Code REST Client)
+│   ├── .env.example
+│   ├── Dockerfile
+│   ├── docker-compose.yml
+│   └── .dockerignore
 │
-├── transfers/
-│   ├── migrations/
-│   ├── tests/
-│   ├── models.py
-│   ├── serializers.py
-│   ├── services.py
-│   ├── views.py
-│   └── urls.py
+├── mobile/                # Flutter application
+│   ├── android/
+│   ├── ios/
+│   ├── lib/main.dart
+│   ├── test/
+│   └── pubspec.yaml
 │
-├── database/
-│   ├── schema.sql
-│   ├── sample_data.sql
-│   └── queries.sql
-│
-├── Dockerfile
-├── docker-compose.yml
-├── .dockerignore
-├── .env.example
 ├── .gitignore
-├── requirements.txt
-├── pytest.ini
-├── test.rest
-├── manage.py
 └── README.md
 ```
 
@@ -93,9 +98,9 @@ Transfer statuses:
 - `FAILED`
 - `CANCELLED`
 
-The database schema, sample data and reporting queries are provided in the `database/` directory.
+The database schema, sample data and reporting queries are provided in the `backend/database/` directory.
 
-> **Note:** The SQL files use the table names `customers`, `recipients` and `transfers`. Django's migrations create the same data in tables named `transfers_customer`, `transfers_recipient` and `transfers_transfer`. Run the SQL files against a database created from `database/schema.sql`, or adjust the table names to match the Django tables.
+> **Note:** The SQL files use the table names `customers`, `recipients` and `transfers`. Django's migrations create the same data in tables named `transfers_customer`, `transfers_recipient` and `transfers_transfer`. Run the SQL files against a database created from `backend/database/schema.sql`, or adjust the table names to match the Django tables.
 
 ## 6. API Endpoints
 
@@ -144,13 +149,16 @@ Base URL: `http://127.0.0.1:8000/api`
 
 Supported statuses are `PENDING`, `PAID`, `FAILED` and `CANCELLED`.
 
-## 7. Local Installation
+## 7. Running the Backend Locally
+
+All backend commands are run from the `backend/` folder.
 
 ### Prerequisites
 
 - Python 3.12 or newer.
 - PostgreSQL.
 - Git.
+- Flutter SDK (only for the mobile app).
 
 ### Clone the repository
 
@@ -168,6 +176,12 @@ python -m venv venv
 venv\Scripts\activate
 ```
 
+Then move into the backend folder:
+
+```bash
+cd backend
+```
+
 ### Install dependencies
 
 ```bash
@@ -176,7 +190,7 @@ pip install -r requirements.txt
 
 ### Configure environment variables
 
-Copy `.env.example` to `.env` in the project root:
+Copy `.env.example` to `.env` inside `backend/`:
 
 ```bash
 cp .env.example .env
@@ -204,7 +218,7 @@ The API will be available at:
 
 The project uses Pytest and Django REST Framework's API testing tools.
 
-Run the complete test suite:
+Run the complete test suite from `backend/`:
 
 ```bash
 pytest -v
@@ -220,11 +234,11 @@ pytest transfers/tests/test_api.py -v
 
 The tests cover fee calculation, request validation, transfer creation, retrieval, cancellation and customer transfer history.
 
-Manual API requests are also available in `test.rest` using the VS Code REST Client extension.
+Manual API requests are also available in `backend/test.rest` using the VS Code REST Client extension.
 
 ## 9. Running with Docker
 
-Ensure Docker Desktop is installed and running, and that your `.env` file exists (see section 7). Docker Compose reads the database name, user, password and secret key from it, and sets the database host to `db` automatically.
+Ensure Docker Desktop is installed and running, and that `backend/.env` exists (see section 7). Run the Docker commands from the `backend/` folder. Docker Compose reads the database name, user, password and secret key from it, and sets the database host to `db` automatically.
 
 Start the application and database:
 
@@ -250,15 +264,30 @@ docker compose down
 
 PostgreSQL data is persisted using a Docker volume.
 
-## 10. SQL Reporting Queries
+## 10. Running the Mobile App
 
-The `database/queries.sql` file contains the following reports:
+The Flutter app lives in `mobile/` and runs independently of the backend tooling. Install the Flutter SDK and Android Studio (or the Android SDK) first, then:
+
+```bash
+cd mobile
+flutter pub get
+flutter devices
+flutter run
+```
+
+`flutter devices` lists the connected phones and emulators. `flutter run` builds and launches the app on the selected device.
+
+The app calls the Django API over HTTP, so start the backend first. From the Android emulator, `127.0.0.1` points to the emulator itself, so use `http://10.0.2.2:8000/api` to reach the backend running on your computer. On a physical phone, use your computer's local network IP address.
+
+## 11. SQL Reporting Queries
+
+The `backend/database/queries.sql` file contains the following reports:
 
 1. Pending transfers older than one hour, including customer and recipient names.
 2. Total transfer amounts and fees per customer for the current month.
 3. Customers who have never sent a transfer.
 
-## 11. Design Decisions
+## 12. Design Decisions
 
 - **Django REST Framework:** Provides a structured approach to API development and request validation.
 - **PostgreSQL:** Provides relational data storage and integrity constraints.
@@ -267,7 +296,7 @@ The `database/queries.sql` file contains the following reports:
 - **Database transactions:** Helps maintain consistency when creating and cancelling transfers.
 - **Automated testing:** Provides repeatable verification of the application's core functionality.
 
-## 12. Future Improvements
+## 13. Future Improvements
 
 Potential improvements include:
 
